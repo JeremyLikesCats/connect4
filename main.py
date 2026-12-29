@@ -1,6 +1,43 @@
+from math import floor, ceil
+
 WIDTH = 10
 HEIGHT = 10
+NUM_SQUARES = WIDTH * HEIGHT
 DIRECTIONS = [1, HEIGHT+1, HEIGHT, HEIGHT+2]
+class Board:
+    """Keeps track of the game.
+    Bitboard are stored according to this guideline: https://github.com/denkspuren/BitboardC4/blob/master/BitboardDesign.md.
+    We use a bitboard with dimensions (WIDTH by HEIGHT + 1) - the top row is always supposed to be 0 in order to make things like checking for wins possible."""
+    def __init__(self):
+        self.value = 0
+        self.nturns = 0
+        
+    def play(self, heights: list[int], column: int) -> None: # Column counts starting from 0
+        """Play the move in a chosen column, and update the board/heights accordingly. Returns the position of the added piece in terms of bits.
+        Column: Column where a piece is dropped. Starts counting from 0 -> WIDTH.
+        Side: Either side 1 or side 2."""
+        new_place = 1 << heights[column]
+        self.value ^= new_place
+        heights[column] += 1
+        self.nturns += 1
+        
+    def has_won(self) -> bool:
+        return self.winning(self.value)
+    
+    def winning(self, bitboard):
+        """Returns True if the position is winning."""
+        # With the help of https://github.com/denkspuren/BitboardC4/blob/master/BitboardDesign.md!
+        bb = 0
+        for direction in DIRECTIONS:
+            bb = bitboard & (bitboard >> direction)
+            if ((bb & (bb >> (2 * direction))) != 0):
+                return True
+        return False
+    
+    def is_winning_move(self, heights, column):
+        return True if self.winning(((1 << heights[column]) ^ self.value)) else False
+
+
 class Game:
     """Manages the Board and Players."""
     def __init__(self):        
@@ -13,8 +50,6 @@ class Game:
         
         self.history = ""
         self.p1turn = True
-        
-        
         
         self.top = 0
         for i in range(WIDTH):
@@ -43,8 +78,46 @@ class Game:
             self.p1turn = True
         self.display_board()
     
-    def minimax(self):
-        """Find the next best move for the ai to play - I will be using Pascal Pons's method of the score being the number of moves you play before you win."""
+    def negamax(self, heights: list[int], p1turn: bool, board1: Board, board2: Board):
+        """Find the next best move for the ai to play - I will be using Pascal Pons's method of the score being the total number of possible moves - number of moves you play before you win."""
+        
+        if self.is_full(board1, board2): # Draw
+            return 0
+        
+        if p1turn: # Check if next move is a win
+            for i in range(WIDTH):
+                if self.possible(heights, i) and board1.is_winning_move(heights, i):
+                    return ceil(NUM_SQUARES / 2) - board1.nturns
+        else:
+            for i in range(WIDTH):
+                if self.possible(heights, i) and board2.is_winning_move(heights, i):
+                    return floor(NUM_SQUARES / 2) - board2.nturns
+
+        best_score = -NUM_SQUARES
+        
+        for i in range(WIDTH):
+            if self.possible(heights, i):
+                if p1turn:
+                    b1 = Board()
+                    b1.value = board1.value
+                    b1.nturns = board1.nturns
+                    newheights = heights.copy()
+                    b1.play(newheights, i)
+                    score = -self.negamax(newheights, False, b1, board2)
+                    if score > best_score:
+                        best_score = score
+                else:
+                    b2 = Board()
+                    b2.value = board2.value
+                    b2.nturns = board2.nturns
+                    newheights = heights.copy()
+                    b2.play(newheights, i)
+                    score = -self.negamax(newheights, True, board1, b2)
+                    if score > best_score:
+                        best_score = score
+                    
+        return best_score
+                    
         
     def display_board(self):
         for row in range(HEIGHT-1, -1, -1):
@@ -66,32 +139,11 @@ class Game:
         else:
             return True
 
-
-class Board:
-    """Keeps track of the game.
-    Bitboard are stored according to this guideline: https://github.com/denkspuren/BitboardC4/blob/master/BitboardDesign.md.
-    We use a bitboard with dimensions (WIDTH by HEIGHT + 1) - the top row is always supposed to be 0 in order to make things like checking for wins possible."""
-    def __init__(self):
-        self.value = 0
-        
-    def play(self, heights: list[int], column: int) -> None: # Column counts starting from 0
-        """Play the move in a chosen column, and update the board/heights accordingly. Returns the position of the added piece in terms of bits.
-        Column: Column where a piece is dropped. Starts counting from 0 -> WIDTH.
-        Side: Either side 1 or side 2."""
-        new_place = 1 << heights[column]
-        self.value ^= new_place
-        heights[column] += 1
-        
-    def has_won(self) -> bool:
-        """Returns True if the position is winning."""
-        # With the help of https://github.com/denkspuren/BitboardC4/blob/master/BitboardDesign.md!
-        bb = 0
-        bitboard = self.value
-        for direction in DIRECTIONS:
-            bb = bitboard & (bitboard >> direction)
-            if ((bb & (bb >> (2 * direction))) != 0):
-                return True
+    def is_full(self, board1: Board, board2: Board):
+        """Returns true if the board is full. Useful because you can check if a position is a draw by first checking if no players are winning, then running this function."""
+        if board1.nturns + board2.nturns == (WIDTH * HEIGHT):
+            return True
         return False
-        
+
 
 game = Game()
