@@ -1,7 +1,7 @@
 from math import floor, ceil
 
-WIDTH = 10
-HEIGHT = 10
+WIDTH = 5
+HEIGHT = 5
 NUM_SQUARES = WIDTH * HEIGHT
 DIRECTIONS = [1, HEIGHT+1, HEIGHT, HEIGHT+2]
 class Board:
@@ -66,6 +66,7 @@ class Game:
             column = int(input("Player 1, what column would you like to drop a piece into?"))
             if self.possible(self.heights, column):
                 self.board1.play(self.heights, column)
+            print(self.negamax(self.heights, False, self.board1, self.board2, -NUM_SQUARES, NUM_SQUARES))
             if self.board1.has_won():
                 print("Player 1 win!")
             self.p1turn = False
@@ -73,12 +74,13 @@ class Game:
             column = int(input("Player 2, what column would you like to drop a piece into?"))
             if self.possible(self.heights, column):
                 self.board2.play(self.heights, column)
+            print(self.negamax(self.heights, True, self.board1, self.board2,  -NUM_SQUARES, NUM_SQUARES))
             if self.board2.has_won():
                 print("Player 2 win!")
             self.p1turn = True
         self.display_board()
     
-    def negamax(self, heights: list[int], p1turn: bool, board1: Board, board2: Board):
+    def negamax(self, heights: list[int], p1turn: bool, board1: Board, board2: Board, alpha: int, beta: int):
         """Find the next best move for the ai to play - I will be using Pascal Pons's method of the score being the total number of possible moves - number of moves you play before you win."""
         
         if self.is_full(board1, board2): # Draw
@@ -95,6 +97,7 @@ class Game:
 
         best_score = -NUM_SQUARES
         
+        
         for i in range(WIDTH):
             if self.possible(heights, i):
                 if p1turn:
@@ -103,18 +106,27 @@ class Game:
                     b1.nturns = board1.nturns
                     newheights = heights.copy()
                     b1.play(newheights, i)
-                    score = -self.negamax(newheights, False, b1, board2)
+                    score = -self.negamax(newheights, False, b1, board2, -beta, -alpha)
                     if score > best_score:
                         best_score = score
+                    if score > alpha:
+                        alpha = score
+                    if alpha >= beta:
+                        break
+                    
                 else:
                     b2 = Board()
                     b2.value = board2.value
                     b2.nturns = board2.nturns
                     newheights = heights.copy()
                     b2.play(newheights, i)
-                    score = -self.negamax(newheights, True, board1, b2)
+                    score = -self.negamax(newheights, True, board1, b2, -beta, -alpha)
                     if score > best_score:
                         best_score = score
+                    if score > alpha:
+                        alpha = score
+                    if alpha >= beta:
+                        break
                     
         return best_score
                     
