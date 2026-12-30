@@ -1,7 +1,11 @@
 from math import floor, ceil
 
 WIDTH = 5
-HEIGHT = 5
+HEIGHT = 4
+ORDER = [i for j in zip(list(range(WIDTH))[WIDTH//2:], reversed(list(range(WIDTH))[:WIDTH//2])) for i in j]
+if WIDTH % 2 == 1:
+    ORDER.append(WIDTH-1)
+print(ORDER)
 NUM_SQUARES = WIDTH * HEIGHT
 DIRECTIONS = [1, HEIGHT+1, HEIGHT, HEIGHT+2]
 class Board:
@@ -87,11 +91,11 @@ class Game:
             return 0
         
         if p1turn: # Check if next move is a win
-            for i in range(WIDTH):
+            for i in ORDER:
                 if self.possible(heights, i) and board1.is_winning_move(heights, i):
                     return ceil(NUM_SQUARES / 2) - board1.nturns
         else:
-            for i in range(WIDTH):
+            for i in ORDER:
                 if self.possible(heights, i) and board2.is_winning_move(heights, i):
                     return floor(NUM_SQUARES / 2) - board2.nturns
 
