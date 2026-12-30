@@ -1,7 +1,7 @@
 from math import floor, ceil
 
 WIDTH = 5
-HEIGHT = 4
+HEIGHT = 5
 ORDER = [i for j in zip(list(range(WIDTH))[WIDTH//2:], reversed(list(range(WIDTH))[:WIDTH//2])) for i in j]
 if WIDTH % 2 == 1:
     ORDER.append(WIDTH-1)
@@ -24,6 +24,12 @@ class Board:
         self.value ^= new_place
         heights[column] += 1
         self.nturns += 1
+    
+    def unplay(self, heights: list[int], column: int) -> None:
+        new_place = 1 << (heights[column]-1)
+        self.value ^= new_place
+        heights[column] -= 1
+        self.nturns -= 1
         
     def has_won(self) -> bool:
         return self.winning(self.value)
@@ -68,6 +74,9 @@ class Game:
     def game_loop(self):
         if self.p1turn:
             column = int(input("Player 1, what column would you like to drop a piece into?"))
+            while not (self.possible(self.heights, column) and 0 <= column < WIDTH):
+                print("Invalid input!")
+                column = int(input("Player 1, what column would you like to drop a piece into?"))
             if self.possible(self.heights, column):
                 self.board1.play(self.heights, column)
             print(self.negamax(self.heights, False, self.board1, self.board2, -NUM_SQUARES, NUM_SQUARES))
@@ -75,16 +84,16 @@ class Game:
                 print("Player 1 win!")
             self.p1turn = False
         else:
-            column = int(input("Player 2, what column would you like to drop a piece into?"))
-            if self.possible(self.heights, column):
-                self.board2.play(self.heights, column)
-            print(self.negamax(self.heights, True, self.board1, self.board2,  -NUM_SQUARES, NUM_SQUARES))
+            self.board2.play(self.heights, self.get_best_move(self.heights, False, self.board1, self.board2))
+            
+            
             if self.board2.has_won():
                 print("Player 2 win!")
+                
             self.p1turn = True
         self.display_board()
     
-    def negamax(self, heights: list[int], p1turn: bool, board1: Board, board2: Board, alpha: int, beta: int):
+    def negamax(self, heights: list[int], p1turn: bool, board1: Board, board2: Board, alpha: float, beta: float):
         """Find the next best move for the ai to play - I will be using Pascal Pons's method of the score being the total number of possible moves - number of moves you play before you win."""
         
         if self.is_full(board1, board2): # Draw
@@ -133,8 +142,35 @@ class Game:
                         break
                     
         return best_score
-                    
+    
+    def get_best_move(self, heights: list[int], p1turn: bool, board1: Board, board2: Board):
+        best_score = -NUM_SQUARES
+        best_move = ORDER[0]
+        for i in ORDER:
+            if self.possible(heights, i):
+                if p1turn:
+                    board1.play(heights, i)
+                else:
+                    board2.play(heights, i)
+                
+                score = -self.negamax(heights, not p1turn, board1, board2, -NUM_SQUARES, NUM_SQUARES)
+                
+                if p1turn:
+                    board1.unplay(heights, i)
+                else:
+                    board2.unplay(heights, i)
+                
+                if score > best_score:
+                    best_score = score
+                    best_move = i
+        return best_move
+          
+    def judge_board(self):
+        # Give each center piece a score of 0.5
+        # Give each open 2/3 in a row a score of 1          
         
+        # CENTER PIECES
+        pass
     def display_board(self):
         for row in range(HEIGHT-1, -1, -1):
             for column in range(WIDTH):
