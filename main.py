@@ -111,6 +111,7 @@ class Game:
             if self.possible(self.heights, column):
                 self.board1.play(self.heights, column)
             if self.board1.has_won():
+                self.display_board()
                 print("Player 1 win!")
                 self.game_running = False
             self.p1turn = False
@@ -119,6 +120,7 @@ class Game:
             
             
             if self.board2.has_won():
+                self.display_board()
                 print("Player 2 win!")
                 self.game_running = False
                 
@@ -230,6 +232,7 @@ class Game:
                 else:
                     print('⚪', end="")
             print()
+        print(" ".join([str(i) for i in list(range(WIDTH))]))
     
     def possible(self, heights: list[int], column: int):
         """Returns True if it is possible to play a move in a specified column."""
