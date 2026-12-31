@@ -1,7 +1,7 @@
 from math import floor, ceil
 
-WIDTH = 5
-HEIGHT = 4
+WIDTH = 7
+HEIGHT = 6
 ORDER = [i for j in zip(list(range(WIDTH))[WIDTH//2:], reversed(list(range(WIDTH))[:WIDTH//2])) for i in j]
 if WIDTH % 2 == 1:
     ORDER.append(WIDTH-1)
@@ -10,6 +10,7 @@ NUM_SQUARES = WIDTH * HEIGHT
 DIRECTIONS = [1, HEIGHT+1, HEIGHT, HEIGHT+2]
 
 CENTER_PIECE_SCORE = 0.5
+THREE_IN_A_ROW_SCORE = 1
 
 class Board:
     """Keeps track of the game.
@@ -65,6 +66,14 @@ class Board:
             total /= 2
         return total
             
+    def count_three_rows(self, bitboard):
+        total = 0
+        bb = 0
+        for direction in DIRECTIONS:
+            bb = bitboard & (bitboard >> direction)
+            if ((bb & (bitboard >> (2 * direction))) != 0):
+                total += 1
+        return total
 
 class Game:
     """Manages the Board and Players."""
@@ -95,7 +104,7 @@ class Game:
     def game_loop(self):
         if self.p1turn:
             if self.skibidi == True:
-                print(self.get_best_move(self.heights, True, self.board1, self.board2))
+                print(self.get_best_move(self.heights, True, self.board1, self.board2, 8))
             else:
                 self.skibidi = True
             column = int(input("Player 1, what column would you like to drop a piece into?"))
@@ -110,7 +119,7 @@ class Game:
             print(self.board1.count_middle_squares())
             self.p1turn = False
         else:
-            self.board2.play(self.heights, self.get_best_move(self.heights, False, self.board1, self.board2))
+            self.board2.play(self.heights, self.get_best_move(self.heights, False, self.board1, self.board2, 6))
             
             
             if self.board2.has_won():
@@ -123,8 +132,11 @@ class Game:
             self.game_running = False
         self.display_board()
     
-    def negamax(self, heights: list[int], p1turn: bool, board1: Board, board2: Board, alpha: float, beta: float):
+    def negamax(self, heights: list[int], p1turn: bool, board1: Board, board2: Board, alpha: float, beta: float, depth):
         """Find the next best move for the ai to play - I will be using Pascal Pons's method of the score being the total number of possible moves - number of moves you play before you win."""
+        
+        if depth == 0:
+            return self.judge_board(p1turn, board1, board2)
         
         if self.is_full(board1, board2): # Draw
             return 0
@@ -149,7 +161,7 @@ class Game:
                     b1.nturns = board1.nturns
                     newheights = heights.copy()
                     b1.play(newheights, i)
-                    score = -self.negamax(newheights, False, b1, board2, -beta, -alpha)
+                    score = -self.negamax(newheights, False, b1, board2, -beta, -alpha, depth-1)
                     if score > best_score:
                         best_score = score
                     if score > alpha:
@@ -163,7 +175,7 @@ class Game:
                     b2.nturns = board2.nturns
                     newheights = heights.copy()
                     b2.play(newheights, i)
-                    score = -self.negamax(newheights, True, board1, b2, -beta, -alpha)
+                    score = -self.negamax(newheights, True, board1, b2, -beta, -alpha, depth-1)
                     if score > best_score:
                         best_score = score
                     if score > alpha:
@@ -173,7 +185,7 @@ class Game:
                     
         return best_score
     
-    def get_best_move(self, heights: list[int], p1turn: bool, board1: Board, board2: Board):
+    def get_best_move(self, heights: list[int], p1turn: bool, board1: Board, board2: Board, depth: int):
         best_score = -NUM_SQUARES
         best_move = ORDER[0]
         for i in ORDER:
@@ -183,7 +195,7 @@ class Game:
                 else:
                     board2.play(heights, i)
                 
-                score = -self.negamax(heights, not p1turn, board1, board2, -NUM_SQUARES, NUM_SQUARES)
+                score = -self.negamax(heights, not p1turn, board1, board2, -NUM_SQUARES, NUM_SQUARES, depth)
                 
                 if p1turn:
                     board1.unplay(heights, i)
@@ -197,7 +209,7 @@ class Game:
           
     def judge_board(self, p1turn: bool, board1: Board, board2: Board):
         # Give each center piece a score of 0.5
-        # Give each open 2/3 in a row a score of 1          
+        # Give each 3-in-a-row a score of 1
         score = 0
         if p1turn:
             board = board1
@@ -206,8 +218,9 @@ class Game:
         
         # CENTER PIECES
         score += CENTER_PIECE_SCORE * board.count_middle_squares()
-        
-        pass
+        score += THREE_IN_A_ROW_SCORE * board.count_three_rows(board.value)
+        return score
+    
     def display_board(self):
         for row in range(HEIGHT-1, -1, -1):
             for column in range(WIDTH):
