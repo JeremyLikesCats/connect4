@@ -1,5 +1,5 @@
 from math import floor, ceil
-
+import os
 WIDTH = 7
 HEIGHT = 6
 ORDER = [i for j in zip(list(range(WIDTH))[WIDTH//2:], reversed(list(range(WIDTH))[:WIDTH//2])) for i in j]
@@ -91,8 +91,8 @@ class Game:
         self.top = 0
         for i in range(WIDTH):
             self.top += 1 << (HEIGHT + i * (HEIGHT+1))
-        self.skibidi = False
         self.game_running = True
+        self.clear_screen()
         self.start()
         
         
@@ -102,11 +102,8 @@ class Game:
             self.game_loop()
     
     def game_loop(self):
+        self.display_board()
         if self.p1turn:
-            if self.skibidi == True:
-                print(self.get_best_move(self.heights, True, self.board1, self.board2, 8))
-            else:
-                self.skibidi = True
             column = int(input("Player 1, what column would you like to drop a piece into?"))
             while not (0 <= column < WIDTH and self.possible(self.heights, column)):
                 print("Invalid input!")
@@ -116,10 +113,9 @@ class Game:
             if self.board1.has_won():
                 print("Player 1 win!")
                 self.game_running = False
-            print(self.board1.count_middle_squares())
             self.p1turn = False
         else:
-            self.board2.play(self.heights, self.get_best_move(self.heights, False, self.board1, self.board2, 6))
+            self.board2.play(self.heights, self.get_best_move(self.heights, False, self.board1, self.board2, 7))
             
             
             if self.board2.has_won():
@@ -130,7 +126,7 @@ class Game:
         if self.is_full(self.board1, self.board2) and self.game_running:
             print("Draw!")
             self.game_running = False
-        self.display_board()
+        
     
     def negamax(self, heights: list[int], p1turn: bool, board1: Board, board2: Board, alpha: float, beta: float, depth):
         """Find the next best move for the ai to play - I will be using Pascal Pons's method of the score being the total number of possible moves - number of moves you play before you win."""
@@ -222,6 +218,7 @@ class Game:
         return score
     
     def display_board(self):
+        self.clear_screen()
         for row in range(HEIGHT-1, -1, -1):
             for column in range(WIDTH):
                 
@@ -246,6 +243,13 @@ class Game:
         if board1.nturns + board2.nturns == (WIDTH * HEIGHT):
             return True
         return False
+
+    def clear_screen(self):
+        # from https://www.geeksforgeeks.org/python/clear-screen-python/
+        if os.name == "nt":
+            os.system("cls")
+        else:
+            os.system("clear")
 
 
 game = Game()
