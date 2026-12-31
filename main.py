@@ -1,13 +1,16 @@
 from math import floor, ceil
 
 WIDTH = 5
-HEIGHT = 5
+HEIGHT = 4
 ORDER = [i for j in zip(list(range(WIDTH))[WIDTH//2:], reversed(list(range(WIDTH))[:WIDTH//2])) for i in j]
 if WIDTH % 2 == 1:
     ORDER.append(WIDTH-1)
-print(ORDER)
+
 NUM_SQUARES = WIDTH * HEIGHT
 DIRECTIONS = [1, HEIGHT+1, HEIGHT, HEIGHT+2]
+
+CENTER_PIECE_SCORE = 0.5
+
 class Board:
     """Keeps track of the game.
     Bitboard are stored according to this guideline: https://github.com/denkspuren/BitboardC4/blob/master/BitboardDesign.md.
@@ -47,6 +50,21 @@ class Board:
     def is_winning_move(self, heights, column):
         return True if self.winning(((1 << heights[column]) ^ self.value)) else False
 
+    def count_middle_squares(self) -> float:
+        # if width is even then we use both columns and divide the final by half
+        
+        total = 0
+        middle_column_beginning = WIDTH//2 * (HEIGHT+1)
+        for i in range(middle_column_beginning, middle_column_beginning + HEIGHT):
+            total += (self.value) >> i & 1
+        
+        if WIDTH // 2 == 0:
+            middle_column_beginning += HEIGHT+1
+            for i in range(middle_column_beginning, middle_column_beginning + HEIGHT):
+                total += (self.value) >> i & 1
+            total /= 2
+        return total
+            
 
 class Game:
     """Manages the Board and Players."""
@@ -64,24 +82,32 @@ class Game:
         self.top = 0
         for i in range(WIDTH):
             self.top += 1 << (HEIGHT + i * (HEIGHT+1))
+        self.skibidi = False
+        self.game_running = True
         self.start()
         
         
     def start(self):
-        while True:
+        self.display_board()
+        while self.game_running:
             self.game_loop()
     
     def game_loop(self):
         if self.p1turn:
+            if self.skibidi == True:
+                print(self.get_best_move(self.heights, True, self.board1, self.board2))
+            else:
+                self.skibidi = True
             column = int(input("Player 1, what column would you like to drop a piece into?"))
-            while not (self.possible(self.heights, column) and 0 <= column < WIDTH):
+            while not (0 <= column < WIDTH and self.possible(self.heights, column)):
                 print("Invalid input!")
                 column = int(input("Player 1, what column would you like to drop a piece into?"))
             if self.possible(self.heights, column):
                 self.board1.play(self.heights, column)
-            print(self.negamax(self.heights, False, self.board1, self.board2, -NUM_SQUARES, NUM_SQUARES))
             if self.board1.has_won():
                 print("Player 1 win!")
+                self.game_running = False
+            print(self.board1.count_middle_squares())
             self.p1turn = False
         else:
             self.board2.play(self.heights, self.get_best_move(self.heights, False, self.board1, self.board2))
@@ -89,8 +115,12 @@ class Game:
             
             if self.board2.has_won():
                 print("Player 2 win!")
+                self.game_running = False
                 
             self.p1turn = True
+        if self.is_full(self.board1, self.board2) and self.game_running:
+            print("Draw!")
+            self.game_running = False
         self.display_board()
     
     def negamax(self, heights: list[int], p1turn: bool, board1: Board, board2: Board, alpha: float, beta: float):
@@ -165,11 +195,18 @@ class Game:
                     best_move = i
         return best_move
           
-    def judge_board(self):
+    def judge_board(self, p1turn: bool, board1: Board, board2: Board):
         # Give each center piece a score of 0.5
         # Give each open 2/3 in a row a score of 1          
+        score = 0
+        if p1turn:
+            board = board1
+        else:
+            board = board2
         
         # CENTER PIECES
+        score += CENTER_PIECE_SCORE * board.count_middle_squares()
+        
         pass
     def display_board(self):
         for row in range(HEIGHT-1, -1, -1):
