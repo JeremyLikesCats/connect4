@@ -1,4 +1,15 @@
+# TODO LIST
+# 1. ADD REPLAY BUTTON
+# 2. ADD ERROR CHECKING
+# 3. ADD COLOR
+# 4. ADD DIFFICULTY SELECTOR
+# 5. ADD MAIN MENU
+
 from math import floor, ceil
+from rich import print
+from rich.align import Align
+from time import sleep
+
 import os
 WIDTH = 7
 HEIGHT = 6
@@ -9,8 +20,23 @@ if WIDTH % 2 == 1:
 NUM_SQUARES = WIDTH * HEIGHT
 DIRECTIONS = [1, HEIGHT+1, HEIGHT, HEIGHT+2]
 
-CENTER_PIECE_SCORE = 0.5
-THREE_IN_A_ROW_SCORE = 1
+CENTER_PIECE_SCORE = 0.02
+THREE_IN_A_ROW_SCORE = 0.08
+
+# Taken from https://stackoverflow.com/questions/8924173/how-can-i-print-bold-text-in-python. thanks stackoverflow once again
+class Color:
+   PURPLE = '\033[95m'
+   CYAN = '\033[96m'
+   DARKCYAN = '\033[36m'
+   BLUE = '\033[94m'
+   GREEN = '\033[92m'
+   YELLOW = '\033[93m'
+   RED = '\033[91m'
+   BOLD = '\033[1m'
+   UNDERLINE = '\033[4m'
+   END = '\033[0m'
+   REVERSE = '\033[7m'
+
 
 class Board:
     """Keeps track of the game.
@@ -71,13 +97,18 @@ class Board:
         bb = 0
         for direction in DIRECTIONS:
             bb = bitboard & (bitboard >> direction)
-            if ((bb & (bitboard >> (2 * direction))) != 0):
-                total += 1
+            total += (bb & (bitboard >> (2 * direction))).bit_count()
         return total
 
 class Game:
     """Manages the Board and Players."""
     def __init__(self):        
+        ## Pieces
+        self.RED_PIECE = '🔴'
+        self.BLUE_PIECE = '🔵'
+        self.EMPTY_PIECE = '. '
+        self.DROP_TIME_INTERVAL = 0.05
+        
         ## Piece boards
         self.board1 = Board()
         self.board2 = Board()
@@ -96,19 +127,31 @@ class Game:
         self.start()
         
         
-    def start(self):
+    def start(self) -> None:
         self.display_board()
         while self.game_running:
             self.game_loop()
+        self.display_end()
+        
+    def display_end(self) -> None:
+        """Displays the end screen."""
+        play_again = input("Play again? (y/n): ").lower().strip()
+        if play_again == "y":
+            self.game_running = True
+            self.start()
+        else:
+            print("Thanks for playing!")
     
-    def game_loop(self):
+    def game_loop(self) -> None:
+        """Defines the game loop."""
         self.display_board()
         if self.p1turn:
-            column = int(input("Player 1, what column would you like to drop a piece into?"))
+            column = int(input("Player 1, what column would you like to drop a piece into? "))
             while not (0 <= column < WIDTH and self.possible(self.heights, column)):
                 print("Invalid input!")
-                column = int(input("Player 1, what column would you like to drop a piece into?"))
+                column = int(input("Player 1, what column would you like to drop a piece into? "))
             if self.possible(self.heights, column):
+                self.display_playing_animation(self.p1turn, self.board1.value, self.board2.value, self.heights, column)
                 self.board1.play(self.heights, column)
             if self.board1.has_won():
                 self.display_board()
@@ -116,7 +159,10 @@ class Game:
                 self.game_running = False
             self.p1turn = False
         else:
-            self.board2.play(self.heights, self.get_best_move(self.heights, False, self.board1, self.board2, 7))
+            print(Align.center("AI is thinking."))
+            best_move = self.get_best_move(self.heights, False, self.board1, self.board2, 7)
+            self.display_playing_animation(self.p1turn, self.board1.value, self.board2.value, self.heights, best_move)
+            self.board2.play(self.heights, best_move)
             
             
             if self.board2.has_won():
@@ -189,9 +235,15 @@ class Game:
         for i in ORDER:
             if self.possible(heights, i):
                 if p1turn:
+                    if board1.is_winning_move(heights, i):
+                        return i
                     board1.play(heights, i)
+
                 else:
+                    if board2.is_winning_move(heights, i):
+                        return i
                     board2.play(heights, i)
+                
                 
                 score = -self.negamax(heights, not p1turn, board1, board2, -NUM_SQUARES, NUM_SQUARES, depth)
                 
@@ -211,28 +263,57 @@ class Game:
         score = 0
         if p1turn:
             board = board1
+            opp_board = board2
         else:
             board = board2
-        
-        # CENTER PIECES
+            opp_board = board1
+
         score += CENTER_PIECE_SCORE * board.count_middle_squares()
         score += THREE_IN_A_ROW_SCORE * board.count_three_rows(board.value)
+        score -= CENTER_PIECE_SCORE * opp_board.count_middle_squares()
+        score -= THREE_IN_A_ROW_SCORE * opp_board.count_three_rows(opp_board.value)
+        
         return score
     
-    def display_board(self):
+    def display_top_matter(self) -> None:
+        """Display the decorations that go on the top."""
+        print(Align.center("[reverse][bold red]CONNECT[/bold red][/reverse]  [reverse][bold blue]FOUR[/bold blue][/reverse]"))
+        print()
+    
+    def display_board(self, board1: int = None, board2: int = None):
+        """Displays the board. Takes two arguments - board1 and board2, for red and blue pieces respectively. Pass in integers, not instances of Board."""
+        if board1 == None:
+            board1 = self.board1.value
+        if board2 == None:
+            board2 = self.board2.value
         self.clear_screen()
+        
+        self.display_top_matter()
+        
         for row in range(HEIGHT-1, -1, -1):
+            line = ""
             for column in range(WIDTH):
-                
                 num = row + column * (HEIGHT+1)
-                if (self.board1.value >> num) & 1:
-                    print('🔴', end="")
-                elif (self.board2.value >> num) & 1:
-                    print('🔵', end="")
+                if (board1 >> num) & 1:
+                    line += self.RED_PIECE
+                elif (board2 >> num) & 1:
+                    line += self.BLUE_PIECE
                 else:
-                    print('⚪', end="")
-            print()
-        print(" ".join([str(i) for i in list(range(WIDTH))]))
+                    line += self.EMPTY_PIECE
+            print(Align.center(line))
+        print(Align.center(" ".join([str(i) for i in list(range(WIDTH))])))
+    
+    def display_playing_animation(self, p1turn, board1, board2, heights, column):
+        """Displays a falling animation for the pieces. Run this before the piece is played. """
+        num_of_times = HEIGHT - (heights[column] - (HEIGHT+1) * column)
+        if p1turn:
+            for i in range(num_of_times-1, 0, -1):
+                self.display_board(board1 | 1 << (heights[column] + i) , board2)
+                sleep(self.DROP_TIME_INTERVAL)
+        else:
+            for i in range(num_of_times-1, 0, -1):
+                self.display_board(board1, board2 | 1 << (heights[column] + i))
+                sleep(self.DROP_TIME_INTERVAL)
     
     def possible(self, heights: list[int], column: int):
         """Returns True if it is possible to play a move in a specified column."""
