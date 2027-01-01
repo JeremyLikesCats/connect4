@@ -128,6 +128,9 @@ class Game:
         
         
     def start(self) -> None:
+        self.board1 = Board()
+        self.board2 = Board()
+        self.heights = list(range(0, WIDTH * (HEIGHT+1), HEIGHT + 1))
         self.display_board()
         while self.game_running:
             self.game_loop()
@@ -138,9 +141,22 @@ class Game:
         play_again = input("Play again? (y/n): ").lower().strip()
         if play_again == "y":
             self.game_running = True
+            self.clear_board(self.heights, self.board1.value, self.board2.value)
             self.start()
         else:
             print("Thanks for playing!")
+    
+    def clear_board(self, heights: list[int], board1: int, board2: int) -> None:
+        """Displays a board clearing animation."""
+        
+        num_of_times = max([HEIGHT - (heights[column] - (HEIGHT+1) * column) for column in range(WIDTH)])
+        for i in range(1, num_of_times+1):
+            b1bin = bin(board1)[2:].rjust((HEIGHT+1) * WIDTH, "0")
+            b2bin = bin(board2)[2:].rjust((HEIGHT+1) * WIDTH, "0")
+            b1parts = int("".join([bin(l)[2:].rjust(HEIGHT+1, "0") for l in [int(k, 2) >> i for k in [b1bin[j:j+HEIGHT+1] for j in range(0, len(b1bin), HEIGHT + 1)]]]), 2)
+            b2parts = int("".join([bin(l)[2:].rjust(HEIGHT+1, "0") for l in [int(k, 2) >> i for k in [b2bin[j:j+HEIGHT+1] for j in range(0, len(b2bin), HEIGHT + 1)]]]), 2)
+            self.display_board(b1parts, b2parts)
+            sleep(self.DROP_TIME_INTERVAL)
     
     def game_loop(self) -> None:
         """Defines the game loop."""
@@ -160,7 +176,7 @@ class Game:
             self.p1turn = False
         else:
             print(Align.center("AI is thinking."))
-            best_move = self.get_best_move(self.heights, False, self.board1, self.board2, 7)
+            best_move = self.get_best_move(self.heights, False, self.board1, self.board2, 2)
             self.display_playing_animation(self.p1turn, self.board1.value, self.board2.value, self.heights, best_move)
             self.board2.play(self.heights, best_move)
             
@@ -303,7 +319,7 @@ class Game:
             print(Align.center(line))
         print(Align.center(" ".join([str(i) for i in list(range(WIDTH))])))
     
-    def display_playing_animation(self, p1turn, board1, board2, heights, column):
+    def display_playing_animation(self, p1turn: bool, board1: int, board2: int, heights: list[int], column: int) -> None:
         """Displays a falling animation for the pieces. Run this before the piece is played. """
         num_of_times = HEIGHT - (heights[column] - (HEIGHT+1) * column)
         if p1turn:
